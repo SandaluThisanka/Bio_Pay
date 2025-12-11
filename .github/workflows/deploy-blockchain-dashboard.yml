@@ -1,0 +1,86 @@
+name: Build and Deploy Blockchain Dashboard
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'blockchain_dashboard/**'
+      - '.github/workflows/deploy-blockchain-dashboard.yml'
+  workflow_dispatch:
+
+env:
+  AWS_REGION: ap-southeast-1
+  ECR_REPOSITORY: biopay/blockchain-dashboard
+  EC2_INSTANCE_ID: ${{ secrets.APP_SERVER_INSTANCE_ID }}
+
+jobs:
+  build-and-push:
+    name: Build and Push Docker Image
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Create .env file for build
+        working-directory: blockchain_dashboard
+        run: |
+          echo "VITE_RPC_URL=${{ secrets.VITE_RPC_URL }}" > .env
+          echo "VITE_CONTRACT_ADDRESS=${{ secrets.VITE_CONTRACT_ADDRESS }}" >> .env
+
+      - name: Build, tag, and push image to Amazon ECR
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          cd blockchain_dashboard
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+          docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:latest
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Deploy to EC2
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          aws ssm send-command \
+            --instance-ids ${{ env.EC2_INSTANCE_ID }} \
+            --document-name "AWS-RunShellScript" \
+            --parameters 'commands=[
+              "aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin ${{ steps.login-ecr.outputs.registry }}",
+              "cd /opt/biopay",
+              "docker-compose pull blockchain-dashboard",
+              "docker-compose up -d --no-deps blockchain-dashboard"
+            ]' \
+            --region ${{ env.AWS_REGION }}
+
+  notify:
+    name: Notify Deployment Status
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    if: always()
+    
+    steps:
+      - name: Deployment Success
+        if: needs.build-and-push.result == 'success'
+        run: echo "✅ Blockchain Dashboard deployed successfully!"
+
+      - name: Deployment Failed
+        if: needs.build-and-push.result != 'success'
+        run: |
+          echo "❌ Blockchain Dashboard deployment failed!"
+          exit 1

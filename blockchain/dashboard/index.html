@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BioPay Blockchain Audit Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.9.0/dist/ethers.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .config-section {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            margin-bottom: 25px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin: 10px 0;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .transactions-section {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .transaction-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+            transition: transform 0.2s;
+        }
+
+        .transaction-card:hover {
+            transform: translateX(5px);
+        }
+
+        .tx-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .tx-id {
+            font-weight: 600;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .tx-amount {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #28a745;
+        }
+
+        .tx-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .tx-detail {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tx-detail-label {
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 3px;
+        }
+
+        .tx-detail-value {
+            font-weight: 600;
+            color: #333;
+            word-break: break-all;
+        }
+
+        .platform-fee {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+        }
+
+        .platform-fee .tx-amount {
+            color: #ffc107;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+            font-size: 1.2em;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #dc3545;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #28a745;
+        }
+
+        .filters {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .hash-display {
+            font-family: 'Courier New', monospace;
+            background: #e9ecef;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .tx-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .tx-amount {
+                margin-top: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🔗 BioPay Blockchain Audit Dashboard</h1>
+            <p class="subtitle">Transparent & Immutable Transaction Ledger</p>
+        </div>
+
+        <!-- Configuration Section -->
+        <div class="config-section">
+            <h2 style="margin-bottom: 20px; color: #333;">⚙️ Blockchain Configuration</h2>
+            <div class="form-group">
+                <label for="rpcUrl">RPC URL</label>
+                <input type="text" id="rpcUrl" placeholder="https://sepolia.infura.io/v3/YOUR_PROJECT_ID" 
+                       value="https://sepolia.infura.io/v3/">
+            </div>
+            <div class="form-group">
+                <label for="contractAddress">Contract Address</label>
+                <input type="text" id="contractAddress" placeholder="0x...">
+            </div>
+            <button onclick="connectToBlockchain()">🔌 Connect to Blockchain</button>
+        </div>
+
+        <!-- Connection Status -->
+        <div id="statusMessage"></div>
+
+        <!-- Statistics -->
+        <div class="stats-grid" id="statsGrid" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-label">Total Transactions</div>
+                <div class="stat-value" id="totalTxCount">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Current Block</div>
+                <div class="stat-value" id="currentBlock">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Network</div>
+                <div class="stat-value" style="font-size: 1.5em;" id="networkName">-</div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="transactions-section" id="transactionsSection" style="display: none;">
+            <h2 style="margin-bottom: 20px; color: #333;">📊 Transaction History</h2>
+            
+            <div class="filters">
+                <div class="form-group">
+                    <label for="filterType">Filter by Type</label>
+                    <select id="filterType" onchange="filterTransactions()">
+                        <option value="all">All Transactions</option>
+                        <option value="payment">Payments Only</option>
+                        <option value="fee">Platform Fees Only</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="searchTx">Search Transaction ID</label>
+                    <input type="text" id="searchTx" placeholder="Search..." oninput="filterTransactions()">
+                </div>
+            </div>
+
+            <button onclick="loadTransactions()">🔄 Refresh Transactions</button>
+            
+            <div id="transactionsList" style="margin-top: 20px;">
+                <div class="loading">Loading transactions...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CONTRACT_ABI = [
+            "function getTotalTransactions() public view returns (uint256)",
+            "function getTransactionIdByIndex(uint256 index) public view returns (string)",
+            "function getTransaction(string txIdOffchain) public view returns (tuple(string txIdOffchain, bytes32 dataHash, uint256 amount, uint256 timestamp, string fromId, string toId, bool exists))",
+            "event TransactionRecorded(string indexed txIdOffchain, bytes32 dataHash, uint256 amount, uint256 timestamp, string fromId, string toId)"
+        ];
+
+        let provider = null;
+        let contract = null;
+        let allTransactions = [];
+
+        async function connectToBlockchain() {
+            const rpcUrl = document.getElementById('rpcUrl').value;
+            const contractAddress = document.getElementById('contractAddress').value;
+
+            if (!rpcUrl || !contractAddress) {
+                showMessage('Please provide both RPC URL and Contract Address', 'error');
+                return;
+            }
+
+            try {
+                showMessage('Connecting to blockchain...', 'loading');
+                
+                provider = new ethers.JsonRpcProvider(rpcUrl);
+                contract = new ethers.Contract(contractAddress, CONTRACT_ABI, provider);
+
+                // Test connection
+                const network = await provider.getNetwork();
+                const blockNumber = await provider.getBlockNumber();
+                const totalTx = await contract.getTotalTransactions();
+
+                // Update UI
+                document.getElementById('networkName').textContent = network.name;
+                document.getElementById('currentBlock').textContent = blockNumber.toLocaleString();
+                document.getElementById('totalTxCount').textContent = totalTx.toString();
+
+                document.getElementById('statsGrid').style.display = 'grid';
+                document.getElementById('transactionsSection').style.display = 'block';
+
+                showMessage('✅ Successfully connected to blockchain!', 'success');
+                
+                // Load transactions
+                await loadTransactions();
+
+            } catch (error) {
+                console.error('Connection error:', error);
+                showMessage('❌ Failed to connect: ' + error.message, 'error');
+            }
+        }
+
+        async function loadTransactions() {
+            if (!contract) {
+                showMessage('Please connect to blockchain first', 'error');
+                return;
+            }
+
+            try {
+                document.getElementById('transactionsList').innerHTML = '<div class="loading">Loading transactions...</div>';
+
+                const totalTx = await contract.getTotalTransactions();
+                const txCount = Number(totalTx);
+
+                if (txCount === 0) {
+                    document.getElementById('transactionsList').innerHTML = '<p style="text-align: center; color: #666; padding: 40px;">No transactions found</p>';
+                    return;
+                }
+
+                allTransactions = [];
+
+                // Load all transactions
+                for (let i = txCount - 1; i >= 0; i--) {
+                    const txId = await contract.getTransactionIdByIndex(i);
+                    const tx = await contract.getTransaction(txId);
+                    
+                    allTransactions.push({
+                        txIdOffchain: tx.txIdOffchain,
+                        dataHash: tx.dataHash,
+                        amount: tx.amount,
+                        timestamp: tx.timestamp,
+                        fromId: tx.fromId,
+                        toId: tx.toId,
+                        isPlatformFee: tx.toId === 'platform'
+                    });
+                }
+
+                displayTransactions(allTransactions);
+
+            } catch (error) {
+                console.error('Error loading transactions:', error);
+                document.getElementById('transactionsList').innerHTML = '<div class="error">Failed to load transactions: ' + error.message + '</div>';
+            }
+        }
+
+        function filterTransactions() {
+            const filterType = document.getElementById('filterType').value;
+            const searchTerm = document.getElementById('searchTx').value.toLowerCase();
+
+            let filtered = allTransactions;
+
+            // Filter by type
+            if (filterType === 'payment') {
+                filtered = filtered.filter(tx => !tx.isPlatformFee);
+            } else if (filterType === 'fee') {
+                filtered = filtered.filter(tx => tx.isPlatformFee);
+            }
+
+            // Filter by search term
+            if (searchTerm) {
+                filtered = filtered.filter(tx => 
+                    tx.txIdOffchain.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            displayTransactions(filtered);
+        }
+
+        function displayTransactions(transactions) {
+            if (transactions.length === 0) {
+                document.getElementById('transactionsList').innerHTML = '<p style="text-align: center; color: #666; padding: 40px;">No transactions match your filters</p>';
+                return;
+            }
+
+            const html = transactions.map(tx => {
+                const date = new Date(Number(tx.timestamp) * 1000);
+                const amountLKR = (Number(tx.amount) / 100).toFixed(2);
+                const cardClass = tx.isPlatformFee ? 'transaction-card platform-fee' : 'transaction-card';
+
+                return `
+                    <div class="${cardClass}">
+                        <div class="tx-header">
+                            <div class="tx-id">
+                                ${tx.isPlatformFee ? '💰 ' : '💳 '} ${tx.txIdOffchain}
+                            </div>
+                            <div class="tx-amount">LKR ${amountLKR}</div>
+                        </div>
+                        <div class="tx-details">
+                            <div class="tx-detail">
+                                <span class="tx-detail-label">From</span>
+                                <span class="tx-detail-value">${tx.fromId}</span>
+                            </div>
+                            <div class="tx-detail">
+                                <span class="tx-detail-label">To</span>
+                                <span class="tx-detail-value">${tx.toId}</span>
+                            </div>
+                            <div class="tx-detail">
+                                <span class="tx-detail-label">Timestamp</span>
+                                <span class="tx-detail-value">${date.toLocaleString()}</span>
+                            </div>
+                            <div class="tx-detail">
+                                <span class="tx-detail-label">Data Hash</span>
+                                <span class="tx-detail-value hash-display">${tx.dataHash.substring(0, 16)}...</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('transactionsList').innerHTML = html;
+        }
+
+        function showMessage(message, type) {
+            const statusDiv = document.getElementById('statusMessage');
+            
+            if (type === 'loading') {
+                statusDiv.innerHTML = `<div class="loading">${message}</div>`;
+            } else if (type === 'error') {
+                statusDiv.innerHTML = `<div class="error">${message}</div>`;
+            } else if (type === 'success') {
+                statusDiv.innerHTML = `<div class="success">${message}</div>`;
+                setTimeout(() => {
+                    statusDiv.innerHTML = '';
+                }, 5000);
+            }
+        }
+
+        // Auto-refresh every 30 seconds if connected
+        setInterval(() => {
+            if (contract) {
+                loadTransactions();
+            }
+        }, 30000);
+    </script>
+</body>
+</html>

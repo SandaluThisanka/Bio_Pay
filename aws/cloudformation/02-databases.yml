@@ -1,0 +1,142 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'BioPay System - RDS PostgreSQL and DocumentDB (MongoDB) - AWS Free Tier Compatible'
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: biopay-production
+    AllowedPattern: '^[A-Za-z0-9:-]+$'
+    ConstraintDescription: EnvironmentName must use only alphanumeric characters, hyphens, or colons
+    Description: Environment name prefix
+
+  DBMasterUsername:
+    Type: String
+    Default: biopay
+    Description: Master username for PostgreSQL
+    NoEcho: true
+
+  DBMasterPassword:
+    Type: String
+    Description: Master password for PostgreSQL
+    NoEcho: true
+    MinLength: 8
+
+Resources:
+  # DB Subnet Group
+  DBSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupName: !Sub ${EnvironmentName}-db-subnet-group
+      DBSubnetGroupDescription: Subnet group for RDS PostgreSQL
+      SubnetIds:
+        - Fn::ImportValue: 'biopay-public-subnet-1'
+        - Fn::ImportValue: 'biopay-public-subnet-2'
+      Tags:
+        - Key: Name
+          Value: !Sub ${EnvironmentName}-DB-Subnet-Group
+
+  # PostgreSQL RDS Instance (Free Tier: db.t3.micro or db.t4g.micro, 20GB)
+  PostgreSQLInstance:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: !Sub ${EnvironmentName}-postgres
+      DBName: biopay
+      Engine: postgres
+      EngineVersion: '16.4'
+      DBInstanceClass: db.t3.micro  # Free tier eligible
+      AllocatedStorage: 20  # Free tier: up to 20GB
+      StorageType: gp3
+      StorageEncrypted: true
+      MasterUsername: !Ref DBMasterUsername
+      MasterUserPassword: !Ref DBMasterPassword
+      DBSubnetGroupName: !Ref DBSubnetGroup
+      VPCSecurityGroups:
+        - Fn::ImportValue: 'biopay-security-group'
+      BackupRetentionPeriod: 7
+      PreferredBackupWindow: 03:00-04:00
+      PreferredMaintenanceWindow: mon:04:00-mon:05:00
+      MultiAZ: false  # Set to true for production (not free tier)
+      PubliclyAccessible: false
+      EnableCloudwatchLogsExports:
+        - postgresql
+      DeletionProtection: false  # Set to true for production
+      Tags:
+        - Key: Name
+          Value: !Sub ${EnvironmentName}-PostgreSQL
+
+  # DocumentDB Subnet Group (MongoDB-compatible)
+  # NOTE: DocumentDB is NOT free tier. For free tier, use EC2 with MongoDB
+  # Keeping this commented for reference
+  # DocumentDBSubnetGroup:
+  #   Type: AWS::DocDB::DBSubnetGroup
+  #   Properties:
+  #     DBSubnetGroupName: !Sub ${EnvironmentName}-docdb-subnet-group
+  #     DBSubnetGroupDescription: Subnet group for DocumentDB
+  #     SubnetIds:
+  #       - Fn::ImportValue: !Sub ${EnvironmentName}-Private-DB-Subnet-1
+  #       - Fn::ImportValue: !Sub ${EnvironmentName}-Private-DB-Subnet-2
+
+  # DocumentDB Cluster (MongoDB-compatible)
+  # DocumentDBCluster:
+  #   Type: AWS::DocDB::DBCluster
+  #   Properties:
+  #     DBClusterIdentifier: !Sub ${EnvironmentName}-mongodb
+  #     MasterUsername: !Ref MongoMasterUsername
+  #     MasterUserPassword: !Ref MongoMasterPassword
+  #     Engine: docdb
+  #     EngineVersion: 5.0.0
+  #     DBSubnetGroupName: !Ref DocumentDBSubnetGroup
+  #     VpcSecurityGroupIds:
+  #       - Fn::ImportValue: !Sub ${EnvironmentName}-DB-SG
+  #     BackupRetentionPeriod: 7
+  #     PreferredBackupWindow: 03:00-04:00
+  #     PreferredMaintenanceWindow: mon:04:00-mon:05:00
+  #     StorageEncrypted: true
+
+  # DocumentDB Instance:
+  #   Type: AWS::DocDB::DBInstance
+  #   Properties:
+  #     DBClusterIdentifier: !Ref DocumentDBCluster
+  #     DBInstanceClass: db.t3.medium  # Minimum for DocumentDB
+  #     Engine: docdb
+
+  # SSM Parameters for database connection strings
+  PostgreSQLConnectionString:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /${EnvironmentName}/database/postgresql/connection-string
+      Type: String
+      Value: !Sub
+        - 'jdbc:postgresql://${Endpoint}:5432/biopay'
+        - Endpoint: !GetAtt PostgreSQLInstance.Endpoint.Address
+      Description: PostgreSQL connection string
+
+  PostgreSQLEndpoint:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /${EnvironmentName}/database/postgresql/endpoint
+      Type: String
+      Value: !GetAtt PostgreSQLInstance.Endpoint.Address
+      Description: PostgreSQL endpoint
+
+  # For MongoDB, we'll use EC2 instance in free tier (see ec2-compute.yml)
+
+Outputs:
+  PostgreSQLEndpoint:
+    Description: PostgreSQL RDS Endpoint
+    Value: !GetAtt PostgreSQLInstance.Endpoint.Address
+    Export:
+      Name: 'biopay-postgresql-endpoint'
+
+  PostgreSQLPort:
+    Description: PostgreSQL Port
+    Value: !GetAtt PostgreSQLInstance.Endpoint.Port
+    Export:
+      Name: 'biopay-postgresql-port'
+
+  DBSubnetGroup:
+    Description: DB Subnet Group Name
+    Value: !Ref DBSubnetGroup
+    Export:
+      Name: 'biopay-db-subnet-group'

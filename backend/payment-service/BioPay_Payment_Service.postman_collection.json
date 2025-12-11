@@ -1,0 +1,1063 @@
+{
+	"info": {
+		"_postman_id": "biopay-payment-service-2025",
+		"name": "BioPay Payment Service API",
+		"description": "Complete API collection for BioPay Payment Service - Biometric Payment System\n\n## Features:\n- User Management (Registration, Login, Email Verification)\n- Merchant Management\n- Payment Processing\n- Transaction Management\n- Withdrawals\n- Health Check\n\n## Base URL:\nhttp://localhost:8080/api/v1\n\n## Authentication:\nMost endpoints require Bearer token authentication.\n\n## Setup:\n1. Send verification code\n2. Verify email\n3. Register user\n4. Login to get JWT token\n5. Use token for authenticated requests",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Health Check",
+			"item": [
+				{
+					"name": "Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/health",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"health"
+							]
+						},
+						"description": "Check if the service is running"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "User Management",
+			"item": [
+				{
+					"name": "Send Verification Code",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    console.log(\"Verification code sent successfully!\");",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"john.doe@example.com\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/users/send-verification-code",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"send-verification-code"
+							]
+						},
+						"description": "Send verification code to email before registration"
+					},
+					"response": []
+				},
+				{
+					"name": "Register User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const jsonData = pm.response.json();",
+									"    if (jsonData.data && jsonData.data.id) {",
+									"        pm.environment.set(\"userId\", jsonData.data.id);",
+									"        pm.environment.set(\"userEmail\", jsonData.data.email);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"SecurePass123!\",\n  \"fullName\": \"John Doe\",\n  \"nicNumber\": \"199512345678\",\n  \"phoneNumber\": \"+94771234567\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/users/register",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"register"
+							]
+						},
+						"description": "Register a new user account after email verification"
+					},
+					"response": []
+				},
+				{
+					"name": "Verify Email",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    console.log(\"Email verified successfully!\");",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"john.doe@example.com\",\n  \"verificationCode\": \"123456\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/users/verify-email",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"verify-email"
+							]
+						},
+						"description": "Verify user email using the 6-digit verification code sent via email before registration"
+					},
+					"response": []
+				},
+				{
+					"name": "User Login",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    if (jsonData.data && jsonData.data.token) {",
+									"        pm.environment.set(\"authToken\", jsonData.data.token);",
+									"        pm.environment.set(\"refreshToken\", jsonData.data.refreshToken);",
+									"        pm.environment.set(\"userId\", jsonData.data.user.id);",
+									"        console.log(\"Token saved to environment\");",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nicNumber\": \"199512345678\",\n  \"password\": \"SecurePass123!\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/users/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"login"
+							]
+						},
+						"description": "Authenticate user using NIC number and password, receive JWT token for subsequent requests"
+					},
+					"response": []
+				},
+				{
+					"name": "Get User by ID",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{authToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/users/{{userId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"{{userId}}"
+							]
+						},
+						"description": "Retrieve user profile information by user ID"
+					},
+					"response": []
+				},
+				{
+					"name": "Get User by Email",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{authToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/users/email/{{userEmail}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"email",
+								"{{userEmail}}"
+							]
+						},
+						"description": "Retrieve user profile by email address"
+					},
+					"response": []
+				},
+				{
+					"name": "Link Payment Card",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{authToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"paymentMethodToken\": \"pm_card_visa\",\n  \"setAsDefault\": true\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/users/{{userId}}/link-card",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"{{userId}}",
+								"link-card"
+							]
+						},
+						"description": "Link a Stripe payment method to user account"
+					},
+					"response": []
+				},
+				{
+					"name": "Link Face Biometric",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{authToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"faceId\": \"face_abc123xyz\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/users/{{userId}}/link-face",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"{{userId}}",
+								"link-face"
+							]
+						},
+						"description": "Link face ID from biometric service to user account"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Merchant Management",
+			"item": [
+				{
+					"name": "Register Merchant",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const jsonData = pm.response.json();",
+									"    if (jsonData.data && jsonData.data.id) {",
+									"        pm.environment.set(\"merchantId\", jsonData.data.id);",
+									"        pm.environment.set(\"merchantEmail\", jsonData.data.email);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"merchant@store.com\",\n  \"password\": \"MerchantPass123!\",\n  \"businessName\": \"Super Store\",\n  \"businessType\": \"RETAIL\",\n  \"phoneNumber\": \"+94771234568\",\n  \"address\": \"123 Main St, Colombo\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/merchants/register",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"merchants",
+								"register"
+							]
+						},
+						"description": "Register a new merchant account"
+					},
+					"response": []
+				},
+				{
+					"name": "Merchant Login",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    if (jsonData.data && jsonData.data.token) {",
+									"        pm.environment.set(\"merchantToken\", jsonData.data.token);",
+									"        pm.environment.set(\"merchantId\", jsonData.data.user.id);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"merchant@store.com\",\n  \"password\": \"MerchantPass123!\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/merchants/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"merchants",
+								"login"
+							]
+						},
+						"description": "Authenticate merchant and receive JWT token"
+					},
+					"response": []
+				},
+				{
+					"name": "Onboard Merchant",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{merchantToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/merchants/{{merchantId}}/onboard?refreshUrl=http://localhost:3000/merchant/onboard/refresh&returnUrl=http://localhost:3000/merchant/onboard/complete",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"merchants",
+								"{{merchantId}}",
+								"onboard"
+							],
+							"query": [
+								{
+									"key": "refreshUrl",
+									"value": "http://localhost:3000/merchant/onboard/refresh"
+								},
+								{
+									"key": "returnUrl",
+									"value": "http://localhost:3000/merchant/onboard/complete"
+								}
+							]
+						},
+						"description": "Create Stripe Connect onboarding URL for merchant"
+					},
+					"response": []
+				},
+				{
+					"name": "Complete Onboarding",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{merchantToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/merchants/{{merchantId}}/complete-onboarding",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"merchants",
+								"{{merchantId}}",
+								"complete-onboarding"
+							]
+						},
+						"description": "Update merchant onboarding status after completing Stripe Connect"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Merchant",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{merchantToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/merchants/{{merchantId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"merchants",
+								"{{merchantId}}"
+							]
+						},
+						"description": "Retrieve merchant profile information"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Payment Processing",
+			"item": [
+				{
+					"name": "Initiate Payment",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    if (jsonData.data && jsonData.data.transactionId) {",
+									"        pm.environment.set(\"transactionId\", jsonData.data.transactionId);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{authToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"merchantId\": {{merchantId}},\n  \"amount\": 100.00,\n  \"currency\": \"LKR\",\n  \"description\": \"Purchase from Super Store\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/payments/initiate?userId={{userId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"payments",
+								"initiate"
+							],
+							"query": [
+								{
+									"key": "userId",
+									"value": "{{userId}}"
+								}
+							]
+						},
+						"description": "Create a pending payment transaction that requires biometric verification"
+					},
+					"response": []
+				},
+				{
+					"name": "Verify and Charge Payment",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{authToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"transactionId\": \"{{transactionId}}\",\n  \"biometricData\": \"base64_encoded_face_data_here\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/payments/verify",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"payments",
+								"verify"
+							]
+						},
+						"description": "Verify user identity via biometric and complete payment with Stripe"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Transaction by ID",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{authToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/payments/{{transactionId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"payments",
+								"{{transactionId}}"
+							]
+						},
+						"description": "Retrieve transaction details by transaction ID"
+					},
+					"response": []
+				},
+				{
+					"name": "Get User Transactions",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{authToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/payments/user/{{userId}}?page=0&size=20",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"payments",
+								"user",
+								"{{userId}}"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "0"
+								},
+								{
+									"key": "size",
+									"value": "20"
+								}
+							]
+						},
+						"description": "Retrieve paginated transaction history for a user"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Merchant Transactions",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{merchantToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/payments/merchant/{{merchantId}}?page=0&size=20",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"payments",
+								"merchant",
+								"{{merchantId}}"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "0"
+								},
+								{
+									"key": "size",
+									"value": "20"
+								}
+							]
+						},
+						"description": "Retrieve paginated transaction history for a merchant"
+					},
+					"response": []
+				},
+				{
+					"name": "Refund Transaction",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{merchantToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/payments/{{transactionId}}/refund?reason=Customer requested refund",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"payments",
+								"{{transactionId}}",
+								"refund"
+							],
+							"query": [
+								{
+									"key": "reason",
+									"value": "Customer requested refund"
+								}
+							]
+						},
+						"description": "Process a refund for a completed transaction"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Withdrawals",
+			"item": [
+				{
+					"name": "Request Withdrawal",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    if (jsonData.data && jsonData.data.id) {",
+									"        pm.environment.set(\"withdrawalId\", jsonData.data.id);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{merchantToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"amount\": 500.00,\n  \"currency\": \"LKR\",\n  \"notes\": \"Monthly withdrawal\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/withdrawals/request?merchantId={{merchantId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"withdrawals",
+								"request"
+							],
+							"query": [
+								{
+									"key": "merchantId",
+									"value": "{{merchantId}}"
+								}
+							]
+						},
+						"description": "Request a withdrawal from merchant balance"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Withdrawal by ID",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{merchantToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/withdrawals/{{withdrawalId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"withdrawals",
+								"{{withdrawalId}}"
+							]
+						},
+						"description": "Retrieve withdrawal details by ID"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Merchant Withdrawals",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{merchantToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/withdrawals/merchant/{{merchantId}}?page=0&size=20",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"withdrawals",
+								"merchant",
+								"{{merchantId}}"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "0"
+								},
+								{
+									"key": "size",
+									"value": "20"
+								}
+							]
+						},
+						"description": "Get paginated withdrawal history for a merchant"
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Withdrawals (Admin)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{authToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/withdrawals/all?page=0&size=20",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"withdrawals",
+								"all"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "0"
+								},
+								{
+									"key": "size",
+									"value": "20"
+								}
+							]
+						},
+						"description": "Get all withdrawals (admin only)"
+					},
+					"response": []
+				},
+				{
+					"name": "Approve Withdrawal (Admin)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{authToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/withdrawals/{{withdrawalId}}/approve?adminId=1",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"withdrawals",
+								"{{withdrawalId}}",
+								"approve"
+							],
+							"query": [
+								{
+									"key": "adminId",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Approve a pending withdrawal (admin only)"
+					},
+					"response": []
+				},
+				{
+					"name": "Cancel Withdrawal",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{merchantToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/withdrawals/{{withdrawalId}}/cancel?reason=Changed mind",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"withdrawals",
+								"{{withdrawalId}}",
+								"cancel"
+							],
+							"query": [
+								{
+									"key": "reason",
+									"value": "Changed mind"
+								}
+							]
+						},
+						"description": "Cancel a pending withdrawal"
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080/api/v1",
+			"type": "string"
+		}
+	]
+}

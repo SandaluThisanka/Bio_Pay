@@ -1,0 +1,187 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'BioPay System - ECR Repositories for Docker Images'
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: biopay-production
+    AllowedPattern: '^[A-Za-z0-9\-]+$'
+    ConstraintDescription: EnvironmentName must use only alphanumeric characters and hyphens
+    Description: Environment name prefix
+
+Resources:
+  # ECR Repository for Payment Service
+  PaymentServiceRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: biopay/payment-service
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Keep last 10 images",
+                "selection": {
+                  "tagStatus": "any",
+                  "countType": "imageCountMoreThan",
+                  "countNumber": 10
+                },
+                "action": {
+                  "type": "expire"
+                }
+              }
+            ]
+          }
+      Tags:
+        - Key: Name
+          Value: biopay-payment-service-repo
+
+  # ECR Repository for Biometric Service
+  BiometricServiceRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: biopay/biometric-service
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Keep last 10 images",
+                "selection": {
+                  "tagStatus": "any",
+                  "countType": "imageCountMoreThan",
+                  "countNumber": 10
+                },
+                "action": {
+                  "type": "expire"
+                }
+              }
+            ]
+          }
+      Tags:
+        - Key: Name
+          Value: biopay-biometric-service-repo
+
+  # ECR Repository for Onchain Relay
+  OnchainRelayRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: biopay/onchain-relay
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Keep last 10 images",
+                "selection": {
+                  "tagStatus": "any",
+                  "countType": "imageCountMoreThan",
+                  "countNumber": 10
+                },
+                "action": {
+                  "type": "expire"
+                }
+              }
+            ]
+          }
+      Tags:
+        - Key: Name
+          Value: biopay-onchain-relay-repo
+
+  # ECR Repository for Admin Panel
+  AdminPanelRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: biopay/admin-panel
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Keep last 10 images",
+                "selection": {
+                  "tagStatus": "any",
+                  "countType": "imageCountMoreThan",
+                  "countNumber": 10
+                },
+                "action": {
+                  "type": "expire"
+                }
+              }
+            ]
+          }
+      Tags:
+        - Key: Name
+          Value: biopay-admin-panel-repo
+
+  # ECR Repository for Blockchain Dashboard
+  BlockchainDashboardRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: biopay/blockchain-dashboard
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Keep last 10 images",
+                "selection": {
+                  "tagStatus": "any",
+                  "countType": "imageCountMoreThan",
+                  "countNumber": 10
+                },
+                "action": {
+                  "type": "expire"
+                }
+              }
+            ]
+          }
+      Tags:
+        - Key: Name
+          Value: biopay-blockchain-dashboard-repo
+
+Outputs:
+  PaymentServiceRepositoryUri:
+    Description: Payment Service ECR Repository URI
+    Value: !GetAtt PaymentServiceRepository.RepositoryUri
+    Export:
+      Name: 'biopay-payment-service-repo-uri'
+
+  BiometricServiceRepositoryUri:
+    Description: Biometric Service ECR Repository URI
+    Value: !GetAtt BiometricServiceRepository.RepositoryUri
+    Export:
+      Name: 'biopay-biometric-service-repo-uri'
+
+  OnchainRelayRepositoryUri:
+    Description: Onchain Relay ECR Repository URI
+    Value: !GetAtt OnchainRelayRepository.RepositoryUri
+    Export:
+      Name: 'biopay-onchain-relay-repo-uri'
+
+  AdminPanelRepositoryUri:
+    Description: Admin Panel ECR Repository URI
+    Value: !GetAtt AdminPanelRepository.RepositoryUri
+    Export:
+      Name: 'biopay-admin-panel-repo-uri'
+
+  BlockchainDashboardRepositoryUri:
+    Description: Blockchain Dashboard ECR Repository URI
+    Value: !GetAtt BlockchainDashboardRepository.RepositoryUri
+    Export:
+      Name: 'biopay-blockchain-dashboard-repo-uri'

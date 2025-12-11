@@ -1,0 +1,246 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'BioPay System - EC2 Instances for Docker Services - AWS Free Tier'
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: biopay-production
+    AllowedPattern: '^[A-Za-z0-9\-]+$'
+    ConstraintDescription: EnvironmentName must use only alphanumeric characters and hyphens
+    Description: Environment name prefix
+
+  KeyPairName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: EC2 Key Pair for SSH access
+
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Latest Amazon Linux 2023 AMI
+
+Resources:
+  # IAM Role for EC2 instances
+  EC2Role:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${EnvironmentName}-EC2-Role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+        - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy
+      Policies:
+        - PolicyName: ECRAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ecr:GetAuthorizationToken
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:BatchGetImage
+                Resource: '*'
+        - PolicyName: SSMParameterAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                  - ssm:GetParameters
+                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${EnvironmentName}/*
+
+  EC2InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: !Sub ${EnvironmentName}-EC2-Instance-Profile
+      Roles:
+        - !Ref EC2Role
+
+  # Application Server (Backend Services + MongoDB)
+  ApplicationServer:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t2.medium  # Free tier: 750 hours/month
+      ImageId: !Ref LatestAmiId
+      KeyName: !Ref KeyPairName
+      IamInstanceProfile: !Ref EC2InstanceProfile
+      SubnetId:
+        Fn::ImportValue: 'biopay-public-subnet-1'
+      SecurityGroupIds:
+        - Fn::ImportValue: 'biopay-security-group'
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 30  # Free tier: up to 30GB
+            VolumeType: gp3
+            DeleteOnTermination: true
+            Encrypted: true
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -e
+          
+          # Update system
+          dnf update -y
+          
+          # Install Docker
+          dnf install -y docker
+          systemctl start docker
+          systemctl enable docker
+          usermod -aG docker ec2-user
+          
+          # Install Docker Compose
+          curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+          chmod +x /usr/local/bin/docker-compose
+          ln -s /usr/local/bin/docker-compose /usr/bin/docker-compose
+          
+          # Install AWS CLI v2
+          curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+          unzip awscliv2.zip
+          ./aws/install
+          rm -rf aws awscliv2.zip
+          
+          # Install CloudWatch agent
+          wget https://s3.amazonaws.com/amazoncloudwatch-agent/amazon_linux/amd64/latest/amazon-cloudwatch-agent.rpm
+          rpm -U ./amazon-cloudwatch-agent.rpm
+          
+          # Create application directory
+          mkdir -p /opt/biopay
+          cd /opt/biopay
+          
+          # Install git
+          dnf install -y git
+          
+          # Setup Docker login to ECR
+          aws ecr get-login-password --region ${AWS::Region} | docker login --username AWS --password-stdin ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com
+          
+          # Create docker-compose.yml for all services
+          cat > /opt/biopay/docker-compose.yml << 'EOF'
+          version: '3.8'
+          services:
+            postgres:
+              image: postgres:16-alpine
+              container_name: biopay-postgres
+              restart: always
+              environment:
+                POSTGRES_DB: biopay
+                POSTGRES_USER: biopay
+                POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+              volumes:
+                - postgres_data:/var/lib/postgresql/data
+              ports:
+                - "5432:5432"
+              secrets:
+                - postgres_password
+              networks:
+                - biopay-network
+              healthcheck:
+                test: ["CMD-SHELL", "pg_isready -U biopay"]
+                interval: 10s
+                timeout: 5s
+                retries: 5
+            
+            payment-service:
+              image: ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/biopay/payment-service:latest
+              container_name: payment-service
+              restart: always
+              ports:
+                - "8080:8080"
+              environment:
+                SPRING_PROFILES_ACTIVE: production
+              env_file:
+                - /opt/biopay/.env
+              depends_on:
+                postgres:
+                  condition: service_healthy
+              networks:
+                - biopay-network
+            
+            biometric-service:
+              image: ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/biopay/biometric-service:latest
+              container_name: biometric-service
+              restart: always
+              ports:
+                - "8001:8001"
+              env_file:
+                - /opt/biopay/.env
+              networks:
+                - biopay-network
+            
+            onchain-relay:
+              image: ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/biopay/onchain-relay:latest
+              container_name: onchain-relay
+              restart: always
+              ports:
+                - "3001:3001"
+              env_file:
+                - /opt/biopay/.env
+              networks:
+                - biopay-network
+            
+            admin-panel:
+              image: ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/biopay/admin-panel:latest
+              container_name: admin-panel
+              restart: always
+              ports:
+                - "3000:80"
+              networks:
+                - biopay-network
+            
+            blockchain-dashboard:
+              image: ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/biopay/blockchain-dashboard:latest
+              container_name: blockchain-dashboard
+              restart: always
+              ports:
+                - "3002:80"
+              networks:
+                - biopay-network
+          
+          networks:
+            biopay-network:
+              driver: bridge
+          
+          volumes:
+            postgres_data:
+          
+          secrets:
+            postgres_password:
+              file: /opt/biopay/secrets/postgres_password.txt
+          EOF
+          
+          # Create secrets directory and password file
+          mkdir -p /opt/biopay/secrets
+          echo "BioPay@Production!2024" > /opt/biopay/secrets/postgres_password.txt
+          chmod 600 /opt/biopay/secrets/postgres_password.txt
+          
+          # Signal CloudFormation that instance is ready
+          /opt/aws/bin/cfn-signal -e $? --stack ${AWS::StackName} --resource ApplicationServer --region ${AWS::Region}
+
+      Tags:
+        - Key: Name
+          Value: !Sub ${EnvironmentName}-Application-Server
+        - Key: Environment
+          Value: !Ref EnvironmentName
+    CreationPolicy:
+      ResourceSignal:
+        Timeout: PT15M
+
+Outputs:
+  ApplicationServerInstanceId:
+    Description: Application Server Instance ID
+    Value: !Ref ApplicationServer
+    Export:
+      Name: !Sub "${EnvironmentName}-app-server-instance-id"
+
+  ApplicationServerPrivateIP:
+    Description: Application Server Private IP
+    Value: !GetAtt ApplicationServer.PrivateIp
+    Export:
+      Name: !Sub "${EnvironmentName}-app-server-private-ip"

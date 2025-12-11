@@ -1,0 +1,4 @@
+window.__env__ = {
+  VITE_RPC_URL: "${VITE_RPC_URL}",
+  VITE_CONTRACT_ADDRESS: "${VITE_CONTRACT_ADDRESS}"
+};

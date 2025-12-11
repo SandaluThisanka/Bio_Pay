@@ -1,0 +1,126 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: biopay-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: biopay
+      POSTGRES_USER: biopay
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-BioPay@Production!2024}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - biopay-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U biopay"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Payment Service (Spring Boot)
+  payment-service:
+    image: 775694652718.dkr.ecr.ap-southeast-1.amazonaws.com/biopay/payment-service:latest
+    container_name: payment-service
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: production
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/biopay
+      SPRING_DATASOURCE_USERNAME: biopay
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-BioPay@Production!2024}
+      BIOMETRIC_SERVICE_URL: http://biometric-service:8001
+      BLOCKCHAIN_SERVICE_URL: http://onchain-relay:3001
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://facewallet-admin.corszero.com,https://facewallet-merchant.corszero.com,https://facewallet-blockchain.corszero.com}
+    env_file:
+      - /opt/biopay/.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - biopay-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Biometric Service (Python/FastAPI)
+  biometric-service:
+    image: 775694652718.dkr.ecr.ap-southeast-1.amazonaws.com/biopay/biometric-service:latest
+    container_name: biometric-service
+    restart: always
+    ports:
+      - "8001:8001"
+    environment:
+      CORS_ORIGINS: "*"
+    env_file:
+      - /opt/biopay/.env
+    networks:
+      - biopay-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8001/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Blockchain On-Chain Relay (Node.js)
+  onchain-relay:
+    image: 775694652718.dkr.ecr.ap-southeast-1.amazonaws.com/biopay/onchain-relay:latest
+    container_name: onchain-relay
+    restart: always
+    ports:
+      - "3001:3001"
+    env_file:
+      - /opt/biopay/.env
+    networks:
+      - biopay-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3001/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Admin Panel (React)
+  admin-panel:
+    image: 775694652718.dkr.ecr.ap-southeast-1.amazonaws.com/biopay/admin-panel:latest
+    container_name: admin-panel
+    restart: always
+    ports:
+      - "3000:80"
+    networks:
+      - biopay-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:80/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Blockchain Dashboard (React)
+  blockchain-dashboard:
+    image: 775694652718.dkr.ecr.ap-southeast-1.amazonaws.com/biopay/blockchain-dashboard:latest
+    container_name: blockchain-dashboard
+    restart: always
+    ports:
+      - "3002:80"
+    networks:
+      - biopay-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:80/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  biopay-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

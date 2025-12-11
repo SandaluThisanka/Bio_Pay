@@ -1,0 +1,123 @@
+version: '3.8'
+
+services:
+  # Database Services
+  postgres:
+    image: postgres:16-alpine
+    container_name: biopay-postgres
+    environment:
+      POSTGRES_DB: biopay
+      POSTGRES_USER: ${DB_USER:-biopay}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-biopay123}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-biopay}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - biopay-network
+
+  # Backend Services
+  payment-service:
+    build:
+      context: ./backend/payment-service
+      dockerfile: Dockerfile
+    container_name: biopay-payment-service
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILE:-dev}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/biopay
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-biopay}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-biopay123}
+      JWT_SECRET: ${JWT_SECRET}
+      BANKING_SERVICE_URL: ${BANKING_SERVICE_URL}
+      BIOPAY_PLATFORM_TOKEN: ${BIOPAY_PLATFORM_TOKEN}
+      BIOMETRIC_SERVICE_URL: http://biometric-service:8001
+      BLOCKCHAIN_SERVICE_URL: http://onchain-relay:3001
+      BLOCKCHAIN_ENABLED: ${BLOCKCHAIN_ENABLED}
+      MAIL_HOST: ${MAIL_HOST}
+      MAIL_PORT: ${MAIL_PORT}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      EMAIL_FROM: ${EMAIL_FROM}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - biopay-network
+    restart: unless-stopped
+
+  biometric-service:
+    build:
+      context: ./backend/biometric-service
+      dockerfile: Dockerfile
+    container_name: biopay-biometric-service
+    environment:
+      MONGODB_URL: ${MONGODB_URL}
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-biopay_biometric}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8001:8001"
+    networks:
+      - biopay-network
+    restart: unless-stopped
+
+  onchain-relay:
+    build:
+      context: ./blockchain/onchain-relay
+      dockerfile: Dockerfile
+    container_name: biopay-onchain-relay
+    environment:
+      PORT: 3001
+      SEPOLIA_RPC_URL: ${SEPOLIA_RPC_URL}
+      CONTRACT_ADDRESS: ${CONTRACT_ADDRESS}
+      PRIVATE_KEY: ${PRIVATE_KEY}
+      ETHERSCAN_API_KEY: ${ETHERSCAN_API_KEY}
+    ports:
+      - "3001:3001"
+    networks:
+      - biopay-network
+    restart: unless-stopped
+
+  # Frontend Services
+  admin-panel:
+    build:
+      context: ./bio_pay_admin
+      dockerfile: Dockerfile
+    container_name: biopay-admin-panel
+    environment:
+      VITE_API_BASE: ${VITE_API_BASE:-http://localhost:8000}
+    ports:
+      - "3000:80"
+    networks:
+      - biopay-network
+    restart: unless-stopped
+
+  blockchain-dashboard:
+    build:
+      context: ./blockchain_dashboard
+      dockerfile: Dockerfile
+    container_name: biopay-blockchain-dashboard
+    environment:
+      VITE_RPC_URL: ${VITE_RPC_URL}
+      VITE_CONTRACT_ADDRESS: ${VITE_CONTRACT_ADDRESS}
+    ports:
+      - "3002:80"
+    networks:
+      - biopay-network
+    restart: unless-stopped
+
+networks:
+  biopay-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
